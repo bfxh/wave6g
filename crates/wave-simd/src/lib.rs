@@ -4,6 +4,7 @@
 //! 显式做成 256 位整型掩码运算，绕开 min-sum 的分支。只在 `x86_64` 且运行
 //! 时检测到 AVX2 时启用，否则退回 `wave_fec::decode_batch_i8`。
 
+#![allow(clippy::needless_range_loop)]
 #![allow(unsafe_code)]
 
 use wave_fec::qc::DecodeResult;
@@ -72,6 +73,12 @@ impl Avx2Outcome<'_> {
     #[must_use]
     pub fn all_converged(&self) -> bool {
         self.converged.iter().all(|&c| c)
+    }
+}
+
+impl Default for Avx2Scratch {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

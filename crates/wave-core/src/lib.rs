@@ -9,8 +9,10 @@ pub mod channel;
 pub mod complex;
 pub mod fft;
 pub mod pulse;
+pub mod stats;
 
 pub use channel::{Rng, add_awgn};
 pub use complex::Complex32;
 pub use fft::fft;
 pub use pulse::{rrc, rrc_taps};
+pub use stats::{AdaptiveRun, ErrorRate, upper_bound};

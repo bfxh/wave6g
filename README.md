@@ -3,23 +3,28 @@
 面向 6G 候选技术的最小切片仓：**信道编码**（QC-LDPC）与**超奈奎斯特波形**（FTN）。
 目标不是先铺一堆空 crate，而是让每个模块都有能判红的判据和可复算读数。
 进度快照、已完成判据、待办优先级和负结果见 [`docs/roadmap.md`](docs/roadmap.md)。
+当前全仓 **198 个测试**（`cargo test --workspace` 全绿）。
 
 ## 现在有什么
 
 | crate | 内容 | 状态 |
 |---|---|---|
-| `wave-core` | 复数、rRC 脉冲、AWGN（splitmix64 可复现）、基 2 FFT | 18 测试 |
-| `wave-fec` | QC-LDPC 两套：M0 自造 4×8 码，以及 38.212 BG1/BG2（8 个 lifting 集、BG2 Kb=6/8/9/10 截断、通用分层 min-sum 解码、5.4.2 速率匹配/软解逆操作与 filler/Ncb、5.2.2 码块分段与 CRC24B/filler、5.4.2.1 LBRM 的 `N_ref/Ncb` 换算、多块 HARQ-IR 软合并）；另含 38.212 Polar（可靠性选位、编码、SC、SCL、CRC6/11/16/24A 的 CA-SCL、PC 位、K<=164 输入交织 iil、5.4.1 速率匹配与上行三角交织、rate-0 fast-SCL）；自造码另含 f32/i8 与 8/16/32 路批解码 | 71 测试 + 实测曲线 |
-| `wave-ftn` | FTN rRC 成型、ISI 自相关、匹配相关、三级判决消除、BER/SE | 9 测试 + 实测曲线 |
-| `wave-ofdm` | CP-OFDM 调制/解调；QPSK/16QAM/64QAM Gray 映射、max-log 软解映射、已知信道多径与迫零；comb 导频、跨符号 LS + DFT 插值、MMSE 均衡 | 31 测试 + 实测曲线 |
-| `wave-link` | 38.212 端到端：TB CRC24A、分段/CRC24B、LDPC、filler/Ncb RM、LBRM 构造、QAM、OFDM/导频、软解、逐级审计、逐块状态、BLER | 11 测试 + 实测曲线 |
+| `wave-core` | 复数、rRC 脉冲、AWGN（splitmix64 可复现）、基 2 FFT、Clopper-Pearson 上界与自适应停止 | 23 测试 |
+| `wave-fec` | QC-LDPC 两套：M0 自造 4×8 码，以及 38.212 BG1/BG2（8 个 lifting 集、BG2 Kb=6/8/9/10 截断、通用分层 min-sum 解码、5.4.2 速率匹配/软解逆操作与 filler/Ncb、5.2.2 码块分段与 CRC24B/filler、5.4.2.1 LBRM 的 `N_ref/Ncb` 换算、多块 HARQ-IR 软合并）；另含 38.212 Polar（可靠性选位、编码、SC、SCL、CRC6/11/16/24A 的 CA-SCL、PC 位、K<=164 输入交织 iil、5.4.1 速率匹配与上行三角交织、rate-0 fast-SCL）；自造码另含 f32/i8 与 8/16/32 路批解码 | 76 测试 + 实测曲线 |
+| `wave-ftn` | FTN rRC 成型、ISI 自相关、匹配相关、三级判决消除、容量/可解性下界、IB-DFE 软检测、BER/SE | 20 测试 + 实测曲线 |
+| `wave-ofdm` | CP-OFDM 调制/解调；QPSK/16QAM/64QAM Gray 映射、max-log 软解映射、已知信道多径与迫零；comb 导频、跨符号 LS + DFT 插值、MMSE 均衡；38.901 TDL-A/C 抽头表；CP 粗定时/CFO 估计 | 41 测试 + 实测曲线 |
+| `wave-link` | 38.212 端到端：TB CRC24A、分段/CRC24B、LDPC、filler/Ncb RM、LBRM 构造、QAM、OFDM/导频、软解、逐级审计、逐块状态、BLER；编码 FTN 链路；跨帧 `HarqSession`（TB/CBG 重传、i8 软缓冲） | 18 测试 + 实测曲线 |
 | `wave-hw` | C ABI（单路 + 自造码批句柄 + 38.212 NR 8 路 f32 / 16 路 i8 句柄；批 16 自动选 AVX2） | 9 测试 |
 | `wave-simd` | AVX2 内核：自造码 16 路 i8；38.212 NR 8 路 f32、16 路 i8 批解码 | 11 测试 |
-| `wave-bench` | 吞吐与 BER/SE 的 CSV 读数 | — |
+| `wave-bench` | 吞吐与 BER/SE 的 CSV 读数；`wave-gate` 基线门 | — |
 
-**没有做**：跨帧链路层 HARQ（把 OFDM 软解跨帧送进软缓冲）、38.214 的
-`TBS_LBRM` 完整量化与 `N_soft`/UE 类别分区、Polar 的 rate-1/REP/SPC
-fast 节点与通用早停、OFDM 的时变信道跟踪与同步/CFO、OTFS、GPU 内核、真实 FPGA 比特流。
+**没有做**：38.214 的 `N_soft`/UE 类别分区（TBS 量化已完成，见
+`docs/M1-tbs-nsoft.md`）、Polar 的 rate-1/REP/SPC fast 节点与通用早停（只做了 rate-0，见
+`docs/M1-polar.md`）、
+OFDM 的时变信道跟踪与导频级同步（只有 CP 粗定时/CFO，见
+`docs/M1-ofdm-sync.md`）、FTN 的 BCJR/MLSE（IB-DFE 与外迭代已有但没打破
+`τ=0.7` 平台，见 `docs/M1-ftn-turbo.md`）、TDL 的多普勒/时变、
+OTFS、GPU 内核、真实 FPGA 比特流。
 见 `docs/M0.md`、`docs/M1-nr.md`、`docs/M1-polar.md`、`docs/M1-ofdm.md` 的"未做"，
 以及 `docs/testing-matrix.md` 的测试覆盖、已抓 bug 与仍未覆盖边界。
 
@@ -155,6 +160,54 @@ CP-OFDM（FFT 64、CP 16、63 个数据子载波），无编码 QPSK 在 2/4/6 d
 统计波动或错误平台，不据此画瀑布。**导频只支持时不变信道；仍无同步、CFO。**
 详见 `docs/M1-ofdm.md`。
 
+### 统计口径（P2c）
+
+`wave-core::stats` 用 Clopper-Pearson 单侧上界替代“0/200 当 0”：
+`0/200 → 1.49%`、`0/10 → 25.9%`、`5/100 → 10.2%`（与 SciPy 对拍，`1e-4`）。
+`AdaptiveRun` 支持“跑到固定错误数或帧数上限”。`wave-bench tdl` 的 0 错误行
+已经直接打印 `upper95`。详见 `docs/M1-stats.md`。
+
+### FTN 容量与 IB-DFE（P1，未破平台）
+
+`wave-bench ftn_capacity` 把 `β=0.3`、`B=(1+β)/2=0.65` 的匹配滤波上界与
+“ISI 当噪声”下界分开算：`τ=0.7` 在 10/20 dB 的理想 SE 是 7.67/14.64，
+高于 Nyquist 的 5.32/10.24；但把 ISI 当噪声只剩 5.00/6.10，20 dB 已饱和。
+**容量侧支持继续做 FTN，瓶颈在检测。**
+
+`wave-bench ftn_ibdfe`（512 符号 ×10 次、块 256、4 轮）：
+`τ=0.7` 的 BER 从 4 dB 的 4.258e-2 降到 10 dB 的 **4.59e-3**，
+四点（4/6/8/10 dB）都低于原平台 5.36e-2 且随 SNR 下降，判据满足；
+但 10 dB 仍是 `τ=0.8` IB-DFE 1.66e-3 的 2.8 倍、是 `τ=0.8` 时域 DFE
+1.0e-4 的 46 倍，**不写成“打破平台”**。详见 `docs/M1-ftn-ibdfe.md`。
+
+### 编码 FTN（P1）
+
+`wave-bench ftn_coded`：BG1 `z=64`（`K=1408/N=4352`，`R=0.3235`）+ QPSK +
+IB-DFE + LDPC，30 帧/点。净荷 SE：`τ=1` 0.4977、`τ=0.8` 0.6222、`τ=0.7` 0.7111
+bit/s/Hz。FER：`τ=0.8` 在 2 dB 为 0（0/30），`τ=0.7` 在 2 dB 0.30、3 dB 为 0；
+即 **+25% SE 不要 SNR，+42.9% SE 约付 1 dB**。0/30 只报 95% 上界约 9.5%。
+详见 `docs/M1-ftn-coded.md`。
+
+### 跨帧 HARQ：CBG 与 i8 软缓冲（P2a）
+
+`wave-link::HarqSession` 按 TB 维护 `CbHarqBuffer`，`decode_tb` 要求 TB CRC24A
+通过；ACK 后 `reset`。`wave-bench harq_cbg`（BG1、A=9000、C=2、`Ncb=13728`、
+每块 E=6000，块 1 比块 0 低 1.5 dB 模拟频选）：1.0 dB 时 TB 模式 36000 bit、
+CBG 模式 30000 bit（**−16.7%**），OFDM 符号 375→313；1.5 dB 是 34920→29280
+（−16.1%）。2 dB 起两块一起成功，CBG 无额外收益。
+`wave-bench harq_i8`：f32 与 i8（scale 8）在 0.5–2 dB 的逐轮成功率一致
+（0 dB 第 2 轮 3 帧 vs 2 帧，100 帧分辨率下不可区分），软缓冲 1 B/LLR。
+详见 `docs/M1-harq-cbg.md`。
+
+### TDL-A / TDL-C（P2c）
+
+`wave-ofdm::tdl` 内置 38.901 抽头表（A 23 抽头、C 24 抽头），按目标 RMS
+缩放后接进 OFDM。RMS=300 ns 时 TDL-A/C 最大时延 2166.8/2097.7 ns、
+50% 相干带宽 6.8/2.3 MHz。`wave-bench tdl`（FFT 2048、CP 144、48 子载波 QPSK、
+完美 CSI + MMSE）：AWGN 行与理论 `Q(√Es/N0)` 对上（0 dB 0.1587、10 dB 8.0e-4）；
+TDL-A 10/20 dB 为 3.519e-2/3.510e-3，TDL-C 为 4.314e-2/4.413e-3——未编码单抽头
+MMSE 在频选下就是这个水平，两径行 10 dB 已 3.47e-5。详见 `docs/M1-tdl.md`。
+
 ## 跑
 
 ```powershell
@@ -164,7 +217,14 @@ $env:CARGO_TARGET_DIR='F:\cargo-target-wave6g'
 
 cargo test --workspace
 cargo run --release -p wave-bench -- all
+cargo run --release -p wave-bench -- gate > /tmp/wb.csv
+cargo run --release -p wave-bench --bin wave-gate -- baselines/wave-bench-gate.csv /tmp/wb.csv
 ```
+
+`baselines/wave-bench-gate.csv` 是可复算基线（350 行）；`wave-gate` 跳过
+`*_us`/`*_mbps`/`speedup` 等时间列，值 ≤1 允许 0.02 绝对误差、其余允许 2%
+相对误差。`.github/workflows/ci.yml` 在免费 GitHub Actions 上跑
+`cargo test --workspace` + 基线门（clippy 暂未纳入：存量代码有 25 条 lint，单独开一轮清理）。
 
 （单作业是为了绕开本机页面文件不足；正常机器可去掉。）
 

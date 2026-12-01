@@ -401,6 +401,10 @@ pub unsafe extern "C" fn wave_nr_batch_decode_f32(
     .unwrap_or(-1)
 }
 
+/// # Safety
+///
+/// `handle` 必须是 `wave_nr_batch_new` 返回且尚未释放的指针；`llr` 至少
+/// `N * BATCH` 字节，`out` 至少 `N * BATCH` 字节，`converged` 至少 `BATCH` 字节。
 #[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn wave_nr_batch_decode_i8(

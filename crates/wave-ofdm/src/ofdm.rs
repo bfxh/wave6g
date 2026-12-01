@@ -92,7 +92,7 @@ impl Ofdm {
         let mut out = vec![Complex32::ZERO; samples.len()];
         for &tap in taps {
             for i in tap.delay..samples.len() {
-                out[i] = out[i] + samples[i - tap.delay] * tap.gain;
+                out[i] += samples[i - tap.delay] * tap.gain;
             }
         }
         out
@@ -106,7 +106,7 @@ impl Ofdm {
             .map(|&bin| {
                 taps.iter()
                     .map(|t| {
-                        let phase = -2.0 * core::f32::consts::PI * (bin * t.delay) as f32
+                        let phase = -core::f32::consts::TAU * (bin * t.delay) as f32
                             / self.n as f32;
                         Complex32::new(phase.cos(), phase.sin()) * t.gain
                     })
@@ -324,7 +324,7 @@ mod tests {
             let direct: Complex32 = taps
                 .iter()
                 .map(|t| {
-                    let phase = -2.0 * core::f32::consts::PI * (bin * t.delay) as f32
+                    let phase = -core::f32::consts::TAU * (bin * t.delay) as f32
                         / ofdm.n() as f32;
                     Complex32::new(phase.cos(), phase.sin()) * t.gain
                 })

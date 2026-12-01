@@ -391,7 +391,8 @@ impl PolarCode {
         self.rate_recover(&e, e_len)
     }
 
-    fn scl_node(
+    
+fn scl_node(
         &self,
         offset: usize,
         size: usize,
@@ -794,7 +795,7 @@ const SUBBLOCK_PERM: [usize; 32] = [
 /// 38.212 5.4.1.1 子块交织：`y[n] = d[perm[32n/N]*N/32 + n%(N/32)]`。
 fn subblock_interleave(d: &[u8]) -> Vec<u8> {
     let n = d.len();
-    assert!(n % 32 == 0, "N={n} 不是 32 的倍数");
+    assert!(n.is_multiple_of(32), "N={n} 不是 32 的倍数");
     let block = n / 32;
     (0..n)
         .map(|i| {
@@ -839,10 +840,13 @@ mod tests {
         assert_eq!(code.info_positions().len(), 100);
         // 由序列反推每个信道的可靠排名。
         let mut rank = vec![0usize; 512];
-        let mut pos = 0usize;
-        for ch in POLAR_SEQ.iter().map(|&v| usize::from(v)).filter(|&v| v < 512) {
+        for (pos, ch) in POLAR_SEQ
+            .iter()
+            .map(|&v| usize::from(v))
+            .filter(|&v| v < 512)
+            .enumerate()
+        {
             rank[ch] = pos;
-            pos += 1;
         }
         let min_info = code.info_positions().iter().map(|&i| rank[i]).min().unwrap();
         for i in 0..512 {
