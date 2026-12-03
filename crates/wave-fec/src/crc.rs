@@ -4,7 +4,7 @@
 //! 与 38.212 一致，CRC 直接由信息位算寄存器余数（不额外补 24 个零），
 //! 然后按高位在前追加。
 
-const POLY: u32 = 0x864C_FB;
+const POLY: u32 = 0x0086_4CFB;
 const MASK: u32 = 0x00FF_FFFF;
 
 /// 38.212 的 CRC11：`D^11 + D^10 + D^9 + D^5 + 1`。去掉最高次后低 11 位是 `0x621`。
@@ -31,6 +31,20 @@ fn crc_bits(bits: &[u8], mut crc: u32, poly: u32, width: u32, mask: u32) -> u32 
         }
     }
     crc
+}
+
+fn append_bits_into(bits: &[u8], out: &mut [u8], crc: u32, width: usize) {
+    assert_eq!(
+        out.len(),
+        bits.len() + width,
+        "输出长度必须是信息位长度 + {width}"
+    );
+    out[..bits.len()].copy_from_slice(bits);
+    for i in 0..width {
+        #[allow(clippy::cast_possible_truncation)]
+        let shift = (width - 1 - i) as u32;
+        out[bits.len() + i] = ((crc >> shift) & 1) as u8;
+    }
 }
 
 /// 计算 24 位 CRC 余数。
@@ -63,15 +77,21 @@ pub fn crc24b(bits: &[u8]) -> u32 {
     crc_bits(bits, 0, POLY24B, 24, MASK)
 }
 
+/// 追加 6 位 CRC 到调用方缓冲区。
+///
+/// # Panics
+///
+/// `out.len() != bits.len() + 6` 时 panic。
+pub fn append_crc6_into(bits: &[u8], out: &mut [u8]) {
+    append_bits_into(bits, out, crc6(bits), 6);
+}
+
 /// 追加 6 位 CRC。
+#[cfg(feature = "std")]
 #[must_use]
 pub fn append_crc6(bits: &[u8]) -> Vec<u8> {
-    let crc = crc6(bits);
-    let mut out = Vec::with_capacity(bits.len() + 6);
-    out.extend_from_slice(bits);
-    for i in 0..6 {
-        out.push(((crc >> (5 - i)) & 1) as u8);
-    }
+    let mut out = vec![0u8; bits.len() + 6];
+    append_crc6_into(bits, &mut out);
     out
 }
 
@@ -81,15 +101,21 @@ pub fn check_crc6(bits: &[u8]) -> bool {
     bits.len() >= 6 && crc6(bits) == 0
 }
 
+/// 追加 16 位 CRC 到调用方缓冲区。
+///
+/// # Panics
+///
+/// `out.len() != bits.len() + 16` 时 panic。
+pub fn append_crc16_into(bits: &[u8], out: &mut [u8]) {
+    append_bits_into(bits, out, crc16(bits), 16);
+}
+
 /// 追加 16 位 CRC。
+#[cfg(feature = "std")]
 #[must_use]
 pub fn append_crc16(bits: &[u8]) -> Vec<u8> {
-    let crc = crc16(bits);
-    let mut out = Vec::with_capacity(bits.len() + 16);
-    out.extend_from_slice(bits);
-    for i in 0..16 {
-        out.push(((crc >> (15 - i)) & 1) as u8);
-    }
+    let mut out = vec![0u8; bits.len() + 16];
+    append_crc16_into(bits, &mut out);
     out
 }
 
@@ -99,15 +125,21 @@ pub fn check_crc16(bits: &[u8]) -> bool {
     bits.len() >= 16 && crc16(bits) == 0
 }
 
+/// 追加 24 位 CRC 到调用方缓冲区。
+///
+/// # Panics
+///
+/// `out.len() != bits.len() + 24` 时 panic。
+pub fn append_crc24a_into(bits: &[u8], out: &mut [u8]) {
+    append_bits_into(bits, out, crc24a(bits), 24);
+}
+
 /// 追加 24 位 CRC，返回 `bits.len() + 24` 的帧。
+#[cfg(feature = "std")]
 #[must_use]
 pub fn append_crc24a(bits: &[u8]) -> Vec<u8> {
-    let crc = crc24a(bits);
-    let mut out = Vec::with_capacity(bits.len() + 24);
-    out.extend_from_slice(bits);
-    for i in 0..24 {
-        out.push(((crc >> (23 - i)) & 1) as u8);
-    }
+    let mut out = vec![0u8; bits.len() + 24];
+    append_crc24a_into(bits, &mut out);
     out
 }
 
@@ -117,15 +149,21 @@ pub fn check_crc24a(bits: &[u8]) -> bool {
     bits.len() >= 24 && crc24a(bits) == 0
 }
 
+/// 追加 11 位 CRC 到调用方缓冲区。
+///
+/// # Panics
+///
+/// `out.len() != bits.len() + 11` 时 panic。
+pub fn append_crc11_into(bits: &[u8], out: &mut [u8]) {
+    append_bits_into(bits, out, crc11(bits), 11);
+}
+
 /// 追加 11 位 CRC。
+#[cfg(feature = "std")]
 #[must_use]
 pub fn append_crc11(bits: &[u8]) -> Vec<u8> {
-    let crc = crc11(bits);
-    let mut out = Vec::with_capacity(bits.len() + 11);
-    out.extend_from_slice(bits);
-    for i in 0..11 {
-        out.push(((crc >> (10 - i)) & 1) as u8);
-    }
+    let mut out = vec![0u8; bits.len() + 11];
+    append_crc11_into(bits, &mut out);
     out
 }
 
@@ -135,15 +173,21 @@ pub fn check_crc11(bits: &[u8]) -> bool {
     bits.len() >= 11 && crc11(bits) == 0
 }
 
+/// 追加 24 位 CRC-B 到调用方缓冲区。
+///
+/// # Panics
+///
+/// `out.len() != bits.len() + 24` 时 panic。
+pub fn append_crc24b_into(bits: &[u8], out: &mut [u8]) {
+    append_bits_into(bits, out, crc24b(bits), 24);
+}
+
 /// 追加 24 位 CRC-B。
+#[cfg(feature = "std")]
 #[must_use]
 pub fn append_crc24b(bits: &[u8]) -> Vec<u8> {
-    let crc = crc24b(bits);
-    let mut out = Vec::with_capacity(bits.len() + 24);
-    out.extend_from_slice(bits);
-    for i in 0..24 {
-        out.push(((crc >> (23 - i)) & 1) as u8);
-    }
+    let mut out = vec![0u8; bits.len() + 24];
+    append_crc24b_into(bits, &mut out);
     out
 }
 
@@ -162,8 +206,8 @@ mod tests {
         // py3gpp 0.6.0 nrCRCEncode(info, "24A") 的输出。
         let info = [1u8, 0, 1, 1, 0, 0, 1, 0, 1];
         let expected = [
-            1u8, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 1, 0,
-            1, 1, 0, 1, 0, 0, 1,
+            1u8, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1,
+            0, 1, 0, 0, 1,
         ];
         assert_eq!(append_crc24a(&info), expected);
         assert!(check_crc24a(&expected));
@@ -172,9 +216,7 @@ mod tests {
     #[test]
     fn crc11_matches_py3gpp_vector() {
         let info = [1u8, 0, 1, 1, 0, 0, 1, 0, 1];
-        let expected = [
-            1u8, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0,
-        ];
+        let expected = [1u8, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0];
         assert_eq!(append_crc11(&info), expected);
         assert!(check_crc11(&expected));
     }
@@ -201,11 +243,28 @@ mod tests {
     fn crc24b_matches_reference_vector() {
         let info = [1u8, 0, 1, 1, 0, 0, 1, 0, 1];
         let expected = [
-            1u8, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0,
-            1, 0, 1, 0, 1, 1,
+            1u8, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1,
+            0, 1, 0, 1, 1,
         ];
         assert_eq!(append_crc24b(&info), expected);
         assert!(check_crc24b(&expected));
+    }
+
+    #[test]
+    fn into_variants_match_allocating_wrappers() {
+        let info: Vec<u8> = (0..77).map(|i| u8::from(i % 5 == 0)).collect();
+        macro_rules! check {
+            ($into:ident, $wrap:ident, $width:expr) => {{
+                let mut out = vec![0u8; info.len() + $width];
+                $into(&info, &mut out);
+                assert_eq!(out, $wrap(&info), "{} 与包装版本不一致", stringify!($into));
+            }};
+        }
+        check!(append_crc6_into, append_crc6, 6);
+        check!(append_crc11_into, append_crc11, 11);
+        check!(append_crc16_into, append_crc16, 16);
+        check!(append_crc24a_into, append_crc24a, 24);
+        check!(append_crc24b_into, append_crc24b, 24);
     }
 
     #[test]

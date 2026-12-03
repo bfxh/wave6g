@@ -8,6 +8,10 @@ description = "QC-LDPC 编码 + 分层 min-sum 解码（软/定点两条路径�
 
 [dependencies]
 
+[features]
+default = ["std"]
+std = []
+
 [dev-dependencies]
 wave-core.workspace = true
 
