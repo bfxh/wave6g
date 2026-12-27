@@ -481,6 +481,189 @@ impl HarqBuffer {
     }
 }
 
+
+/// 单码块的软缓冲：给 CBG 重传用，只合并被重传的那个块。
+pub struct CbHarqBuffer {
+    llr: Vec<f32>,
+    rounds: usize,
+}
+
+impl CbHarqBuffer {
+    /// 按分段器形状创建。
+    #[must_use]
+    pub fn new(seg: &TbSegmenter) -> Self {
+        Self {
+            llr: vec![0.0; seg.n()],
+            rounds: 0,
+        }
+    }
+
+    /// 已合并的传输次数。
+    #[must_use]
+    pub fn rounds(&self) -> usize {
+        self.rounds
+    }
+
+    /// 清空（ACK 后）。
+    pub fn reset(&mut self) {
+        self.llr.fill(0.0);
+        self.rounds = 0;
+    }
+
+    /// 合并第 `r` 块的一次传输。
+    pub fn push(
+        &mut self,
+        seg: &TbSegmenter,
+        r: usize,
+        llr: &[f32],
+        e: usize,
+        rv: usize,
+        qm: usize,
+        ncb: usize,
+    ) -> bool {
+        if r >= seg.c()
+            || llr.len() != e
+            || e == 0
+            || !e.is_multiple_of(qm)
+            || rv > 3
+            || ncb == 0
+            || ncb > seg.n() - 2 * seg.z()
+        {
+            return false;
+        }
+        let full = seg
+            .code
+            .rate_dematch_limited(llr, e, rv, qm, ncb, seg.filler);
+        for (a, b) in self.llr.iter_mut().zip(&full) {
+            *a = (*a + *b).clamp(-1.0e6, 1.0e6);
+        }
+        for v in &mut self.llr[..2 * seg.z()] {
+            *v = 0.0;
+        }
+        for v in &mut self.llr[seg.filler_start(r)..seg.k_full()] {
+            *v = 1.0e6;
+        }
+        self.rounds += 1;
+        true
+    }
+
+    /// 用当前软缓冲解码该块。
+    #[must_use]
+    pub fn decode(&self, seg: &TbSegmenter, r: usize, iters: usize) -> Option<BlockDecode> {
+        if self.rounds == 0 || r >= seg.c() {
+            return None;
+        }
+        Some(seg.decode_full_block(r, &self.llr, iters))
+    }
+}
+
+/// i8 定点软缓冲：真实 UE 的软缓冲是定点的，这里把"每轮 LLR 量化 + 饱和累加"
+/// 做成可判红的切片，和 `HarqBuffer` 的 f32 累加做 A/B。
+pub struct HarqBufferI8 {
+    blocks: Vec<Vec<i8>>,
+    rounds: usize,
+    scale: f32,
+}
+
+impl HarqBufferI8 {
+    /// 按分段器形状创建空缓冲；`scale` 是 LLR → i8 的缩放因子。
+    #[must_use]
+    pub fn new(seg: &TbSegmenter, scale: f32) -> Self {
+        Self {
+            blocks: vec![vec![0i8; seg.n()]; seg.c()],
+            rounds: 0,
+            scale,
+        }
+    }
+
+    /// 已合并的传输次数。
+    #[must_use]
+    pub fn rounds(&self) -> usize {
+        self.rounds
+    }
+
+    /// 第 `r` 块的合并后 i8 LLR。
+    #[must_use]
+    pub fn block_llr(&self, r: usize) -> Option<&[i8]> {
+        self.blocks.get(r).map(Vec::as_slice)
+    }
+
+    /// 合并一次传输：量化、饱和加到 i8 软缓冲。
+    ///
+    /// 参数校验和 `HarqBuffer::push` 一致，失败时不修改缓冲。
+    pub fn push(
+        &mut self,
+        seg: &TbSegmenter,
+        llrs: &[Vec<f32>],
+        e_per_block: &[usize],
+        rv: usize,
+        qm: usize,
+        ncb: usize,
+    ) -> Option<usize> {
+        if self.blocks.len() != seg.c()
+            || self.blocks.iter().any(|block| block.len() != seg.n())
+            || llrs.len() != seg.c()
+            || e_per_block.len() != seg.c()
+            || rv > 3
+            || !matches!(qm, 1 | 2 | 4 | 6 | 8)
+            || ncb == 0
+            || ncb > seg.n() - 2 * seg.z()
+        {
+            return None;
+        }
+        for (llr, &e) in llrs.iter().zip(e_per_block) {
+            if e == 0 || llr.len() != e || e % qm != 0 {
+                return None;
+            }
+        }
+        let mut full = Vec::with_capacity(seg.n());
+        for (r, (llr, &e)) in llrs.iter().zip(e_per_block).enumerate() {
+            full.clear();
+            full.extend_from_slice(&seg.code.rate_dematch_limited(
+                llr,
+                e,
+                rv,
+                qm,
+                ncb,
+                seg.filler,
+            ));
+            let acc = &mut self.blocks[r];
+            for (a, b) in acc.iter_mut().zip(&full) {
+                #[allow(clippy::cast_possible_truncation)]
+                let quantized = (b * self.scale).round().clamp(-127.0, 127.0) as i8;
+                *a = a.saturating_add(quantized);
+            }
+            for v in &mut acc[..2 * seg.z()] {
+                *v = 0;
+            }
+            for v in &mut acc[seg.filler_start(r)..seg.k_full()] {
+                *v = 127;
+            }
+        }
+        self.rounds += 1;
+        Some(self.rounds)
+    }
+
+    /// 用 i8 软缓冲逐块解码；返回每块状态。
+    #[must_use]
+    pub fn decode_blocks(&self, seg: &TbSegmenter, iters: usize) -> Option<Vec<BlockDecode>> {
+        if self.rounds == 0
+            || self.blocks.len() != seg.c()
+            || self.blocks.first().is_none_or(|b| b.len() != seg.n())
+        {
+            return None;
+        }
+        Some(
+            (0..seg.c())
+                .map(|r| {
+                    let llr: Vec<f32> = self.blocks[r].iter().map(|&v| f32::from(v)).collect();
+                    seg.decode_full_block(r, &llr, iters)
+                })
+                .collect(),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

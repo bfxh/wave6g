@@ -54,7 +54,9 @@ PC 位置按 5.3.1.2：
   `PM += ln(1+e^{-(1-2b)L})` 排序，截到 `L` 条；PC 位不分裂，按 `y0` 定值。
 - **fast-SCL（部分）**：整棵子树全冻结时走 rate-0 短路，直接把 `u/beta` 置 0，
   用零 beta 的 F/G 递推精确累加 `softplus(-alpha)` 路径度量，并把 `y` 旋转
-  `size` 次；不逐叶递归。rate-1/REP/SPC 节点尚未做。
+  `size` 次；不逐叶递归。rate-1/REP/SPC 节点尚未做。REP 的两种快路径实现
+  （整段 beta 常量、按叶子 alpha 精确度量）在干净码字上能过，但 `polar_list`
+  的 SC BER 从 2.2e-2 退化到 0.14–0.34，已回退，不再保留半成品。
 - `L=1` 与 `decode_sc` 在干净、带噪输入上**逐位一致**（测试覆盖 0/4/8 噪声幅度）。
 - CRC6/CRC11/CRC16/CRC24A 都在 `crate::crc` 独立实现；`append_crc*` 与
   py3gpp 0.6.0 `nrCRCEncode` 的输出逐位一致。

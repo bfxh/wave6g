@@ -10,6 +10,7 @@ description = "NR 端到端链路：TB CRC24A + 分段 + LDPC + filler/Ncb RM + 
 wave-core.workspace = true
 wave-fec.workspace = true
 wave-ofdm.workspace = true
+wave-ftn.workspace = true
 
 [lints.rust]
 unsafe_code = "forbid"

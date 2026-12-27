@@ -160,7 +160,7 @@ impl CombPilots {
         let mut mean = vec![Complex32::ZERO; self.pilot_bins.len()];
         for grid in grids {
             for (i, &bin) in self.pilot_bins.iter().enumerate() {
-                mean[i] = mean[i] + grid[bin - 1];
+                mean[i] += grid[bin - 1];
             }
         }
         let inv_pilot = self.pilot.conj().scale(1.0 / self.pilot.norm2());
@@ -209,8 +209,8 @@ impl CombPilots {
         for (l, value) in q.iter_mut().enumerate() {
             let mut acc = Complex32::ZERO;
             for (i, &h) in pilot_h.iter().enumerate() {
-                let phase = 2.0 * core::f32::consts::PI * (i * spacing * l) as f32 / n as f32;
-                acc = acc + h * Complex32::new(phase.cos(), phase.sin());
+                let phase = core::f32::consts::TAU * (i * spacing * l) as f32 / n as f32;
+                acc += h * Complex32::new(phase.cos(), phase.sin());
             }
             *value = acc.scale(1.0 / p as f32);
         }
@@ -218,7 +218,7 @@ impl CombPilots {
         q.iter()
             .enumerate()
             .map(|(l, &value)| {
-                let phase = -2.0 * core::f32::consts::PI * (d * l) as f32 / n as f32;
+                let phase = -core::f32::consts::TAU * (d * l) as f32 / n as f32;
                 value * Complex32::new(phase.cos(), phase.sin())
             })
             .fold(Complex32::ZERO, |a, b| a + b)
@@ -273,7 +273,7 @@ mod tests {
     }
 
     fn qpsk(bits: &[u8]) -> Vec<Complex32> {
-        bits.chunks_exact(2)
+        bits.as_chunks::<2>().0.iter()
             .map(|b| {
                 let re = if b[0] == 0 { 1.0 } else { -1.0 };
                 let im = if b[1] == 0 { 1.0 } else { -1.0 };
@@ -325,7 +325,7 @@ mod tests {
                     "spacing={spacing} 导频不等间隔"
                 );
                 assert!(pilots.iter().all(|&b| b > 0 && b < 64));
-                assert!(data.iter().all(|&b| b >= 2 && b < 64));
+                assert!(data.iter().all(|&b| (2..64).contains(&b)));
                 assert!(data.iter().all(|b| !pilots.contains(b)));
                 assert_eq!(pilots.len() + data.len() + 1, 64, "DC/导频/数据覆盖");
                 assert_eq!(frame.data_symbols(), data.len() * symbols);

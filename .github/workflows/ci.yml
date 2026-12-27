@@ -25,13 +25,22 @@ jobs:
 
       - name: Install Rust
         run: |
-          rustup toolchain install stable --profile minimal
+          rustup toolchain install stable --profile minimal --component clippy
           rustup default stable
           rustc --version
           cargo --version
 
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
       - name: Test workspace
         run: cargo test --workspace --locked
+
+      - name: 复算读数并过基线门
+        run: |
+          cargo build --release --locked -p wave-bench
+          ./target/release/wave-bench gate > /tmp/wave-bench-candidate.csv
+          ./target/release/wave-gate baselines/wave-bench-gate.csv /tmp/wave-bench-candidate.csv
 
   build-release:
     name: build-release

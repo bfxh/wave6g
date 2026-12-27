@@ -87,7 +87,7 @@ pub fn encode(u: &[u8]) -> Vec<u8> {
     assert_eq!(u.len(), K, "信息位长度必须是 {K}");
     let mut cw = vec![0u8; N];
     cw[..K].copy_from_slice(u);
-    let mut parity = vec![0u8; MB * Z];
+    let mut parity = [0u8; MB * Z];
     for r in 0..MB {
         let mut acc = vec![0u8; Z];
         for c in 0..(NB - MB) {
@@ -298,18 +298,10 @@ pub fn decode_batch_f32(llrs: &[Vec<f32>], iters: usize) -> Vec<DecodeResult> {
 
     for it in 0..iters {
         for (r, row) in rows.iter().enumerate() {
-            for value in &mut min1 {
-                *value = f32::INFINITY;
-            }
-            for value in &mut min2 {
-                *value = f32::INFINITY;
-            }
-            for value in &mut idx1 {
-                *value = 0;
-            }
-            for value in &mut negatives {
-                *value = 0;
-            }
+            min1.fill(f32::INFINITY);
+            min2.fill(f32::INFINITY);
+            idx1.fill(0);
+            negatives.fill(0);
 
             {
                 let mrow = &msgs[r];

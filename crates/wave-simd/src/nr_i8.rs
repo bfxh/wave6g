@@ -147,12 +147,8 @@ impl NrI8Scratch {
                 for slot in &mut self.min2 {
                     *slot = _mm256_set1_epi16(i16::MAX);
                 }
-                for slot in &mut self.idx1 {
-                    *slot = zero;
-                }
-                for slot in &mut self.negatives {
-                    *slot = zero;
-                }
+                self.idx1.fill(zero);
+                self.negatives.fill(zero);
 
                 let mrow = &self.msgs[r];
                 for (e, &(c, s)) in row.iter().enumerate() {

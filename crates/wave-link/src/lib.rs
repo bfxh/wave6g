@@ -12,6 +12,11 @@ use wave_fec::{
 };
 use wave_ofdm::{CombPilots, Modulation, Tap, demap_llr, map_bits};
 
+pub mod ftn;
+pub mod harq;
+pub use ftn::{FtnLink, FtnLinkConfig, FtnRx};
+pub use harq::{HarqSession, HarqSessionConfig};
+
 /// 一条链路的固定配置。
 #[derive(Clone, Copy, Debug)]
 pub struct LinkConfig {

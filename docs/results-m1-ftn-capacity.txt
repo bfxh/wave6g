@@ -1,0 +1,11 @@
+# wave-bench ftn_capacity，2026-12-01T05:15Z，同机 release
+ftn_capacity,tau,bandwidth_hz,esn0_db,se_matched,se_isi_as_noise,se_nyquist,capacity_bps
+ftn_capacity,1.0,0.6500,0,1.5384,1.5384,1.5385,1.000
+ftn_capacity,1.0,0.6500,10,5.3221,5.3221,5.3222,3.459
+ftn_capacity,1.0,0.6500,20,10.2433,10.2433,10.2434,6.658
+ftn_capacity,0.8,0.6500,0,1.9881,1.8206,1.5385,1.292
+ftn_capacity,0.8,0.6500,10,6.6805,5.2410,5.3222,4.342
+ftn_capacity,0.8,0.6500,20,12.8077,6.9726,10.2434,8.325
+ftn_capacity,0.7,0.6500,0,2.3475,1.9702,1.5385,1.526
+ftn_capacity,0.7,0.6500,10,7.6684,4.9969,5.3222,4.984
+ftn_capacity,0.7,0.6500,20,14.6418,6.1046,10.2434,9.517

@@ -302,10 +302,8 @@ impl NrCode {
             0
         } else if bg2_special {
             1
-        } else if self.bg == BaseGraph::Bg1 {
-            1
         } else {
-            0
+            u32::from(self.bg == BaseGraph::Bg1)
         };
         if p1_shift == 0 {
             xor_into(&mut p1, &p0);

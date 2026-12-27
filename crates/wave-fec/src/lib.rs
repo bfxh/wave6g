@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(feature = "std"), no_std)]
+#![allow(clippy::needless_range_loop)]
+#![allow(clippy::too_many_arguments)]
 
 pub mod qc_dec;
 pub mod qc_enc;
@@ -16,6 +18,7 @@ mod crc;
 mod nr;
 #[cfg(feature = "std")]
 pub mod nr_segment;
+pub mod tbs;
 #[cfg(feature = "std")]
 mod nr_tables;
 #[cfg(feature = "std")]
@@ -45,7 +48,8 @@ pub use crc::{
     crc24b,
 };
 #[cfg(feature = "std")]
-pub use nr_segment::{BlockDecode, HarqBuffer, TbSegmenter};
+pub use nr_segment::{BlockDecode, CbHarqBuffer, HarqBuffer, HarqBufferI8, TbSegmenter};
+pub use tbs::{lbrm_max_prb, n_cb, n_re_per_prb, n_re_total, n_ref, tbs, tbs_lbrm};
 
 #[cfg(feature = "std")]
 pub use qc::{

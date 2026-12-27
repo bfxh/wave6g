@@ -10,6 +10,10 @@ description = "可复算读数：LDPC 吞吐 / BER，FTN 的 SE 与 BER 代价"
 name = "wave-bench"
 path = "src/main.rs"
 
+[[bin]]
+name = "wave-gate"
+path = "src/bin/wave_gate.rs"
+
 [dependencies]
 wave-core.workspace = true
 wave-fec.workspace = true

@@ -46,6 +46,7 @@ version = "0.1.0"
 dependencies = [
  "wave-core",
  "wave-fec",
+ "wave-ftn",
  "wave-ofdm",
 ]
 

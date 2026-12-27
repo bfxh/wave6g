@@ -12,9 +12,15 @@
 > 当前全仓 **154**。下表是 93→152 加固当轮的快照，保留原始增量。
 >
 > 后续 P2 #12：LBRM 换算与 HARQ-IR 软合并再补 `wave-fec` 5 个测试、
-> `wave-link` 1 个构造测试；当前全仓 **160**（core 18、fec 71、ftn 9、ofdm 31、
-> link 11、hw 9、simd 11）。下表仍是 93→152 的历史快照，不回填。
+> `wave-link` 1 个构造测试；到 **160**（core 18、fec 71、ftn 9、ofdm 31、
+> link 11、hw 9、simd 11）。
+>
+> 后续 P2a/P2c（跨帧 HARQ、统计口径、TDL、门禁）：再补 27 个测试到 **187**
+> （core 23、fec 71、ftn 20、ofdm 35、link 18、hw 9、simd 11）。下表仍是
+> 93→152 的历史快照，不回填。
 
+> 后续 P3（OFDM 同步、TBS）：再补 11 个测试到 **198**（ofdm 41、fec 76）。
+>
 ## 分布
 
 | crate | 原测试数 | 现测试数 | 增量 |
@@ -104,6 +110,58 @@
 - `lbrm_constructor_derives_ncb_from_tbs_lbrm`：`Link::new_lbrm` 把 `Ncb=7500`
   写入链路配置；`I_LBRM=0` 回到完整 `N-2Z`，且限幅值严格小于完整值。
 
+## P2a/P2c 追加覆盖（160→187）
+
+### 统计口径（`wave-core`，+5）
+
+- `known_points_match_scipy`：0/200、0/10、5/100、3/200 与 SciPy `beta.ppf`
+  对上，容差 `1e-4`。
+- `zero_error_bound_matches_rule_of_three`：0 错误的 95% 上界与 `3/n` 经验规则
+  同量级。
+- `bounds_are_monotone_and_bounded`：错误数增加上界单调不减，且落在 `(0,1)`。
+- `beta_inc_is_a_cdf`：不完全 Beta 在 `x=0/1` 取 0/1、单调。
+- `adaptive_run_stops_on_errors_or_frames`：先到错误数或帧数上限即停，
+  `hit_target` 标志正确。
+
+### FTN 容量（`wave-ftn`，+6）
+
+- `rc_spectrum_shape`：平顶到 `(1-β)/2`、滚降到 `(1+β)/2`、峰值 1。
+- `folded_spectrum_is_periodic`：`τ<1` 折叠谱以 `1/τ` 为周期。
+- `nyquist_aliases_to_flat_spectrum`：`τ=1` 退化为 RC 谱。
+- `capacity_grows_with_snr`：容量随 SNR 单调增。
+- `isi_as_noise_is_below_matched_bound`：ISI 当噪声下界 ≤ 匹配上界。
+- `taps_capacity_tracks_analytic_at_tau_one`：截断抽头容量与解析在 `τ=1` 差
+  ±25% 内（截断误差已知）。
+
+### IB-DFE（`wave-ftn`，+5）
+
+- `tau_one_noise_free_is_exact`：`τ=1` 无噪声退化为原始判决。
+- `tau_08_low_noise_is_clean`：`τ=0.8`、低噪声下 BER 低于 1e-3。
+- `tau_07_beats_raw_decisions`：`τ=0.7` 的 IB-DFE 低于原始判决。
+- `zero_iterations_is_linear_mmse`：0 迭代与线性 MMSE 一致。
+- `llr_signs_match_hard_decisions`：LLR 符号与硬判决一致（一致性检查）。
+
+### 编码 FTN 与跨帧 HARQ（`wave-link`，+7）
+
+- `ftn_07_clean_chain_is_exact` / `ftn_08_clean_chain_is_exact` /
+  `nyquist_clean_chain_is_exact`：`τ=1/0.8/0.7` 无噪声整链还原 1408 bit 净荷。
+- `noise_degrades_but_high_snr_decodes`：20 dB 5 帧至少 4 帧对。
+- `rate_and_spectral_efficiency`：`R=K/N`、`SE=2/(1+β)·R/τ` 的算术。
+- `clean_tb_passes_crc`：干净 TB 过 CRC24A。
+- `cbg_retransmits_only_failed_block`：块 1 被打坏（8σ）→ 帧 CRC24A 不过；
+  第二轮只重发块 1（transmitted_blocks 3、18000 bit、188 个 OFDM 符号）后
+  CRC24A 通过，块 0 的软缓冲不被清。
+
+### TDL（`wave-ofdm`，+4）
+
+- `tables_have_the_documented_shape`：23/24 抽头、峰值位置、三个易抄错点、
+  末抽头功率。
+- `scaling_hits_the_target_rms`：按 300 ns 缩放后实测 RMS=300 ns。
+- `sample_taps_keep_power_and_fit_cp`：单次实现功率归一化到 1，最大延迟
+  ≤144 样本 CP。
+- `coherence_bandwidth_matches_rule_of_thumb`：TDL-A/C 的 50% 相干带宽落在
+  经验区间。
+
 ## 测试抓到的 bug
 
 `CombPilots::estimate` 的噪声残差原来写成：
@@ -132,9 +190,11 @@ d = grid[pilot_bin] - mean * pilot
 
 - Polar rate-1/REP/SPC fast-SCL、PC 辅助路径剪枝、通用早停。
 - `iil+PC+CRC6` 的 UCI 全链路 BLER 读数。
-- 跨帧链路层 HARQ（OFDM 软解 → 多帧软缓冲）；当前 `HarqBuffer` 只在 FEC 层。
 - 38.214 的 `TBS_LBRM` 完整量化、`N_soft`/UE 类别分区；当前 `TBS_LBRM` 显式输入。
-- FTN BCJR/MLSE 软检测；`τ=0.7` 的 2–5% 平台仍未打破。
+- FTN BCJR/MLSE 与软 turbo 反馈；IB-DFE 把 `τ=0.7` 10 dB 压到 4.59e-3，
+  但还没有到 1e-4 量级。
+- TDL 的多普勒/时变、信道估计误差、同步/CFO；当前是块衰落 + 完美 CSI。
+- ACK/NACK 时序与 HARQ 进程号；`HarqSession` 只有软缓冲与 RV 轮转。
 - 覆盖率工具未接入；测试数来自 `cargo test --list` 的人工统计。
 
 ## 复算
